@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#050912">
+  <title>Anansesɛm</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+
+  <link rel="stylesheet" href="style.css?v=19">
+</head>
+<body>
+
+  <main id="stage">
+
+    <!-- Parallax scene sets are injected here by script.js -->
+    <div id="world" aria-hidden="true"></div>
+
+    <!-- Soft darkening at the edges, keeps the eye near the middle -->
+    <div id="vignette" aria-hidden="true"></div>
+
+    <!-- Fireflies live above the scene and below the UI -->
+    <div id="fireflies"></div>
+
+    <!-- ============ SCREEN 1: TITLE ============ -->
+    <section id="title" class="screen" aria-label="Title">
+      <div class="title-block">
+        <h1 id="title-text">ANANSESƐM</h1>
+        <p id="subtitle">The forest keeps what is said inside it.</p>
+      </div>
+      <button id="btn-enter" class="btn title-btn" type="button">Enter</button>
+    </section>
+
+    <!-- ============ SCREEN 2: NAME ============ -->
+    <section id="name" class="screen" aria-label="Your name">
+      <!-- Three questions, shown one at a time (see showNameStep in script.js) -->
+      <form id="name-form" class="name-block name-step active" data-step="name" autocomplete="off">
+        <label for="name-input" class="name-prompt">Every tale needs a walker. What is your name, traveler?</label>
+        <input id="name-input" type="text" maxlength="20" autocapitalize="words" spellcheck="false" enterkeyhint="next">
+        <button class="btn" type="submit">Enter</button>
+      </form>
+
+      <form id="age-form" class="name-block name-step" data-step="age" autocomplete="off">
+        <label for="age-input" class="name-prompt">How many rains have you seen, traveler?</label>
+        <input id="age-input" type="number" inputmode="numeric" min="1" max="120" step="1" enterkeyhint="next">
+        <button class="btn" type="submit">Enter</button>
+      </form>
+
+      <div id="gender-step" class="name-block name-step" data-step="gender">
+        <p class="name-prompt">Does the tale walk with a son or a daughter of the village?</p>
+        <div class="gender-choices">
+          <button class="btn" type="button" data-gender="son">A son</button>
+          <button class="btn" type="button" data-gender="daughter">A daughter</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ SCREEN 3: STORY ============ -->
+    <section id="story" class="screen" aria-label="Story">
+      <!-- An ending's title card (see showTitleCard in script.js) -->
+      <h2 id="scene-title" aria-live="polite"></h2>
+      <div id="whisper" aria-live="polite"></div>
+      <div id="textbox">
+        <div id="text" aria-live="polite"></div>
+        <div id="choices"></div>
+      </div>
+    </section>
+
+    <button id="btn-sound" type="button" aria-label="Sound on. Tap to mute" aria-pressed="false">♪</button>
+  </main>
+
+  <script src="script.js?v=19"></script>
+</body>
+</html>

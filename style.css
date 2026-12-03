@@ -1,0 +1,539 @@
+/* ==========================================================================
+   Anansesɛm — style.css
+   1. Base & stage      4. Layer builders (art)   7. UI: screens & buttons
+   2. Variables         5. Hotspots               8. Story text
+   3. Parallax sets     6. Fireflies & FX         9. Reduced motion
+   ========================================================================== */
+
+/* ---------- 2. Variables ---------- */
+:root {
+  --night: #050912;
+  --deep: #0a1226;
+  --ember: #ff9a3c;
+  --ember-deep: #c4501a;
+  --ember-soft: rgba(255, 154, 60, .35);
+  --text: #e9dfcf;
+  --text-dim: #a99f90;
+  --serif-display: "Playfair Display", Georgia, serif;
+  --serif-body: "Cormorant Garamond", Georgia, serif;
+}
+
+/* ---------- 1. Base & stage ---------- */
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #02040a;
+  color: var(--text);
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  font-family: var(--serif-body);
+}
+
+#stage {
+  /* --u is the unit scene data uses for sizes: 1u = 1% of stage width (capped on desktop) */
+  --u: min(1vw, 5.2px);
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  height: 100vh;
+  height: 100dvh;
+  margin: 0 auto;
+  overflow: hidden;
+  background: var(--night);
+}
+
+#world, #vignette, #fireflies, .screen { position: absolute; inset: 0; }
+#world { z-index: 0; }
+/* Two stacked boxes: backdrop sets below, hotspot sets above */
+#world > div { position: absolute; inset: 0; pointer-events: none; }
+#vignette {
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, transparent 40%, rgba(2, 4, 10, .6) 100%);
+}
+#fireflies { z-index: 2; pointer-events: none; }
+
+/* ---------- 3. Parallax sets ---------- */
+/* A "set" is one whole scene backdrop. Two sets crossfade during a transition. */
+.set {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 2s ease;
+}
+.set.in { opacity: 1; }
+
+/* A layer is wider than the stage so it can slide without showing edges. */
+.layer {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: -15%; right: -15%;
+  pointer-events: none;
+  will-change: transform;
+}
+.layer.fill { left: 0; right: 0; }
+.abs { position: absolute; }
+
+/* A scene with still:true freezes every ambient animation in its backdrop. */
+.set.still * { animation-play-state: paused !important; }
+
+/* ---------- 4. Layer builders ---------- */
+.star {
+  position: absolute;
+  border-radius: 50%;
+  background: #cfd9ff;
+  animation: twinkle 5s ease-in-out infinite;
+}
+@keyframes twinkle { 0%, 100% { opacity: .15; } 50% { opacity: .9; } }
+
+.moon { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); }
+
+.glow {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: breathe 7s ease-in-out infinite;
+}
+@keyframes breathe {
+  0%, 100% { opacity: .55; scale: .9; }
+  50%      { opacity: 1;   scale: 1.12; }
+}
+
+.hill { position: absolute; border-radius: 50%; }
+
+/* Trees. Each tree is sized by height, width follows from aspect-ratio. */
+.sway {
+  position: absolute; inset: 0;
+  transform-origin: 50% 100%;
+  animation: sway var(--sw, 11s) ease-in-out infinite alternate;
+}
+@keyframes sway {
+  from { transform: skewX(-.7deg) translateX(-3px); }
+  to   { transform: skewX(.7deg)  translateX(3px); }
+}
+.tree { position: absolute; bottom: 0; }
+.tree.pine {
+  aspect-ratio: .42;
+  clip-path: polygon(50% 0, 63% 24%, 56% 24%, 71% 50%, 61% 50%, 82% 78%, 54% 78%, 54% 100%, 46% 100%, 46% 78%, 18% 78%, 39% 50%, 29% 50%, 44% 24%, 37% 24%);
+}
+.tree.broad { aspect-ratio: .8; }
+
+/* Mist: soft blobs that drift sideways at different speeds */
+.mist-blob {
+  position: absolute;
+  top: 0; height: 100%;
+  border-radius: 50%;
+  filter: blur(6px);
+  animation: mistdrift var(--md, 50s) ease-in-out infinite alternate;
+}
+@keyframes mistdrift {
+  from { transform: translateX(-14%); }
+  to   { transform: translateX(14%); }
+}
+
+/* Birds: small silhouettes lifting off the treetops, rising, thinning, gone.
+   Hidden by default (opacity 0) so nothing lingers if animations are off. */
+.bird {
+  position: absolute;
+  width: calc(var(--u) * 4.2);
+  height: calc(var(--u) * 1.8);
+  margin-left: calc(var(--u) * -1.7);
+  opacity: 0;
+  /* the last dusk light catching the wing edges, so dark birds read on a dark sky */
+  filter: drop-shadow(0 0 1.5px rgba(255, 160, 110, .55)) drop-shadow(0 0 5px rgba(200, 120, 160, .25));
+  animation-name: birdlift;
+  animation-timing-function: cubic-bezier(.35, .1, .5, 1);
+  animation-fill-mode: both;
+}
+.bird-wings {
+  position: absolute; inset: 0;
+  /* a gull "m": two wings meeting at a small body */
+  clip-path: polygon(0 35%, 22% 0, 50% 62%, 78% 0, 100% 35%, 78% 22%, 52% 100%, 48% 100%, 22% 22%);
+  transform-origin: 50% 70%;
+  animation: flap .7s ease-in-out infinite alternate;
+}
+@keyframes birdlift {
+  0%   { transform: translate(0, 0) scale(.9); opacity: 0; }
+  10%  { opacity: 1; }
+  60%  { opacity: .85; }
+  100% { transform: translate(var(--bx), var(--by)) scale(.45); opacity: 0; }
+}
+@keyframes flap { from { transform: scaleY(1); } to { transform: scaleY(.25); } }
+/* When the next beat's backdrop arrives, any bird still in the air fades at once */
+.set.leaving .bird-wings { animation: flap .7s ease-in-out infinite alternate, birdgone .5s ease forwards; }
+@keyframes birdgone { to { opacity: 0; } }
+
+/* Hut with a lit doorway */
+.hut { position: absolute; transform: translate(-50%, 0); }
+.hut .body {
+  position: absolute; inset: 0;
+  clip-path: polygon(0 100%, 0 52%, 14% 46%, 50% 0, 86% 46%, 100% 52%, 100% 100%);
+}
+.hut .door {
+  position: absolute; left: 38%; bottom: 0; width: 24%; height: 44%;
+  background: linear-gradient(#ffc274, #c4501a);
+  box-shadow: 0 0 calc(var(--u) * 6) calc(var(--u) * 2) rgba(255, 140, 50, .45);
+  animation: flicker 3.4s ease-in-out infinite;
+}
+@keyframes flicker {
+  0%, 100% { opacity: .9; } 20% { opacity: .65; } 45% { opacity: 1; } 70% { opacity: .75; }
+}
+/* A dark doorway: no lamp burning (daylight, dawn, dreams) */
+.hut .door.unlit {
+  background: rgba(0, 0, 0, .5);
+  box-shadow: none;
+  animation: none;
+  opacity: 1;
+}
+
+/* Hunter silhouette */
+.figure { position: absolute; transform: translate(-50%, 0); filter: drop-shadow(0 0 6px rgba(255, 150, 60, .25)); }
+.figure .head { position: absolute; left: 50%; top: 0; width: 24%; aspect-ratio: 1; border-radius: 50%; transform: translateX(-50%); }
+.figure .torso {
+  position: absolute; left: 0; right: 0; top: 14%; bottom: 0;
+  clip-path: polygon(30% 0, 70% 0, 88% 30%, 80% 100%, 20% 100%, 12% 30%);
+}
+
+/* The forbidden path, a pale seam that narrows into the trees */
+.path { position: absolute; left: 0; right: 0; clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); }
+
+/* ---------- 5. Hotspots (interactives) ---------- */
+.hot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  min-width: 44px; min-height: 44px;   /* always a comfortable thumb target */
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.hot.done { pointer-events: none; }
+
+/* Eyes: asleep, slowly open, glint now and then, blink away when tapped */
+.eyes { display: flex; gap: calc(var(--u) * 2.4); align-items: center; }
+.eye {
+  width: calc(var(--u) * 1.7);
+  height: calc(var(--u) * .9);
+  border-radius: 50%;
+  background: radial-gradient(#fff6d0, #ffd27a 40%, #d98a2a 75%);
+  box-shadow: 0 0 8px 2px rgba(255, 200, 100, .5);
+  transform: scaleY(0);
+  opacity: 0;
+}
+.hot.open .eye { animation: eyeopen 2.6s ease forwards, eyeglint 7s 3.5s ease-in-out infinite; }
+.hot.blink .eye { animation: eyeblink .55s ease forwards; }
+@keyframes eyeopen {
+  0%   { transform: scaleY(0);  opacity: 0; }
+  35%  { transform: scaleY(.12); opacity: .5; }
+  60%  { transform: scaleY(.05); opacity: .5; }
+  100% { transform: scaleY(1);  opacity: .9; }
+}
+@keyframes eyeglint { 0%, 88%, 100% { opacity: .9; } 92% { opacity: .35; } 96% { opacity: 1; } }
+@keyframes eyeblink {
+  0%   { transform: scaleY(1);   opacity: .9; }
+  25%  { transform: scaleY(.05); opacity: .9; }
+  45%  { transform: scaleY(1);   opacity: 1; }
+  75%  { transform: scaleY(.05); opacity: .6; }
+  100% { transform: scaleY(0);   opacity: 0; }
+}
+
+/* Orb: a small ember that flares when touched */
+.orb {
+  width: calc(var(--u) * 5);
+  height: calc(var(--u) * 5);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 220, 150, .95) 0, rgba(255, 140, 50, .55) 35%, transparent 70%);
+  animation: breathe 5s ease-in-out infinite;
+}
+.hot.flare .orb { animation: flare 1.3s ease-out; }
+@keyframes flare {
+  0% { scale: 1; opacity: 1; } 30% { scale: 2.6; opacity: 1; } 100% { scale: 1; opacity: .7; }
+}
+/* Gentle invitation ring on tappable things */
+.hot.hint::after {
+  content: "";
+  position: absolute;
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--ember-soft);
+  animation: ring 3.6s ease-out infinite;
+  pointer-events: none;
+}
+@keyframes ring { 0% { transform: scale(.4); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
+
+/* ---------- 6. Fireflies & FX ---------- */
+.ff {
+  position: absolute;
+  width: 44px; height: 44px;
+  margin: -22px 0 0 -22px;
+  display: grid; place-items: center;
+  pointer-events: auto;
+  opacity: 0;
+  transition: transform .9s cubic-bezier(.15, .8, .2, 1), opacity 1.6s ease;
+}
+.ff.on   { opacity: 1; }
+.ff.gone { opacity: 0; transition-duration: .7s; pointer-events: none; }
+.ff.reset { transition: none; }
+.ff-dot {
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: #ffe9a8;
+  box-shadow: 0 0 8px 3px rgba(255, 200, 90, .7), 0 0 22px 8px rgba(255, 150, 40, .3);
+  animation: ffdrift var(--dur, 20s) ease-in-out infinite, ffpulse var(--pd, 4s) ease-in-out infinite;
+}
+@keyframes ffdrift {
+  0%, 100% { transform: translate(0, 0); }
+  25% { transform: translate(var(--x1), var(--y1)); }
+  50% { transform: translate(var(--x2), var(--y2)); }
+  75% { transform: translate(var(--x3), var(--y3)); }
+}
+@keyframes ffpulse { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+
+.ripple {
+  position: absolute; z-index: 15;
+  width: 14px; height: 14px; margin: -7px 0 0 -7px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 170, 90, .6);
+  pointer-events: none;
+  animation: rippleout 1.2s ease-out forwards;
+}
+@keyframes rippleout { to { transform: scale(7); opacity: 0; } }
+
+/* ---------- 7. UI: screens & buttons ---------- */
+.screen {
+  z-index: 10;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;           /* so fireflies and the scene stay touchable */
+  transition: opacity 1.4s ease, visibility 0s 1.4s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: env(safe-area-inset-top) 24px calc(env(safe-area-inset-bottom) + 24px);
+}
+.screen.active {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 1.4s ease;
+}
+.screen.active .btn, .screen.active input, .screen.active #textbox { pointer-events: auto; }
+
+.btn {
+  font-family: var(--serif-display);
+  font-size: 1.05rem;
+  letter-spacing: .28em;
+  text-transform: uppercase;
+  color: #ffd9a8;
+  padding: 15px 38px;
+  min-height: 48px;
+  background: rgba(255, 140, 50, .06);
+  border: 1px solid rgba(255, 170, 90, .4);
+  border-radius: 40px;
+  box-shadow: 0 0 18px rgba(255, 120, 40, .22), inset 0 0 14px rgba(255, 120, 40, .08);
+  cursor: pointer;
+  animation: btnglow 4.5s ease-in-out infinite;
+  transition: transform .2s ease, background .3s ease;
+}
+.btn:active { transform: scale(.96); background: rgba(255, 140, 50, .18); }
+@keyframes btnglow {
+  0%, 100% { box-shadow: 0 0 14px rgba(255, 120, 40, .18), inset 0 0 12px rgba(255, 120, 40, .06); }
+  50%      { box-shadow: 0 0 28px rgba(255, 120, 40, .42), inset 0 0 18px rgba(255, 120, 40, .14); }
+}
+
+/* Title */
+#title { justify-content: space-between; }
+.title-block { margin-top: 20dvh; text-align: center; }
+#title-text {
+  margin: 0;
+  font-family: var(--serif-display);
+  font-weight: 400;
+  font-size: clamp(2rem, 10.5vw, 3.4rem);
+  letter-spacing: .16em;
+  color: #f4e6cf;
+  text-shadow: 0 0 30px rgba(255, 150, 60, .35);
+  opacity: 0;
+}
+#subtitle {
+  margin: 20px 0 0;
+  font-family: var(--serif-body);
+  font-style: italic;
+  font-size: 1.2rem;
+  color: var(--text-dim);
+  opacity: 0;
+}
+.title-btn { margin-bottom: 7dvh; opacity: 0; }
+#title.active #title-text { animation: slowfade 4.5s .8s ease forwards; }
+#title.active #subtitle   { animation: slowfade 3s 4s ease forwards; }
+#title.active .title-btn  { animation: slowfade 2.5s 6.5s ease forwards, btnglow 4.5s 9s ease-in-out infinite; }
+@keyframes slowfade { to { opacity: 1; } }
+
+/* Name */
+#name { justify-content: center; }
+.name-block { display: flex; flex-direction: column; align-items: center; gap: 30px; width: 100%; max-width: 360px; }
+.name-step { display: none; }
+.name-step.active { display: flex; animation: stepin 1.6s ease both; }
+@keyframes stepin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.gender-choices { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.gender-choices .btn { width: 100%; letter-spacing: .12em; }
+.name-prompt { font-family: var(--serif-display); font-style: italic; font-size: 1.45rem; line-height: 1.5; text-align: center; color: #f0e2cb; }
+#name-input, #age-input, #ask-input {
+  width: 100%;
+  font-family: var(--serif-display);
+  font-size: 1.5rem;
+  text-align: center;
+  color: #ffe6c4;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 170, 90, .45);
+  padding: 10px 6px;
+  outline: none;
+  -webkit-user-select: text;
+  user-select: text;
+  caret-color: var(--ember);
+  transition: border-color .4s, box-shadow .4s;
+}
+#name-input:focus, #age-input:focus, #ask-input:focus { border-color: var(--ember); box-shadow: 0 10px 18px -12px rgba(255, 140, 50, .6); }
+#name-input.shake, #age-input.shake, #ask-input.shake { animation: shake .4s; }
+#age-input { -moz-appearance: textfield; appearance: textfield; }
+#age-input::-webkit-outer-spin-button, #age-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+@keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+
+#btn-sound {
+  position: absolute; z-index: 20;
+  top: calc(env(safe-area-inset-top) + 10px); right: 10px;
+  width: 44px; height: 44px;
+  font-size: 1.2rem;
+  color: var(--ember);
+  background: transparent;
+  border: 0;
+  opacity: .55;
+  cursor: pointer;
+}
+#btn-sound[aria-pressed="true"] { opacity: .2; text-decoration: line-through; }
+
+/* ---------- 8. Story text ---------- */
+#story { justify-content: flex-end; padding: 0; }
+
+#textbox {
+  width: 100%;
+  padding: 90px 26px calc(env(safe-area-inset-bottom) + 26px);
+  background: linear-gradient(to bottom, transparent, rgba(3, 6, 12, .78) 38%, rgba(3, 6, 12, .92));
+  transition: opacity .9s ease;
+}
+#story.leaving #textbox { opacity: 0; }
+
+#text { max-height: 44dvh; overflow-y: auto; scrollbar-width: none; }
+#text::-webkit-scrollbar { display: none; }
+#text p {
+  margin: 0 0 .95em;
+  font-size: 1.22rem;
+  line-height: 1.6;
+  color: var(--text);
+  opacity: 0;
+  filter: blur(5px);
+  transition: opacity 2.4s ease, filter 2.4s ease;
+}
+#text p.in { opacity: 1; filter: blur(0); }
+#text p.dim { color: var(--text-dim); font-style: italic; }
+
+#choices { display: flex; flex-direction: column; gap: 12px; align-items: stretch; margin-top: 6px; }
+#choices .btn {
+  letter-spacing: .08em;
+  text-transform: none;
+  font-size: 1.05rem;
+  padding: 14px 20px;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 1.6s ease, transform 1.6s ease;
+}
+#choices .btn.in { opacity: 1; transform: none; }
+#choices .btn.quiet { align-self: center; border-color: rgba(255, 170, 90, .25); letter-spacing: .25em; text-transform: uppercase; font-size: .85rem; }
+
+#whisper {
+  position: absolute; left: 0; right: 0; top: 22%;
+  padding: 0 34px;
+  text-align: center;
+  font-family: var(--serif-display);
+  font-style: italic;
+  font-size: 1.15rem;
+  color: #ffdcb0;
+  text-shadow: 0 0 14px rgba(255, 140, 50, .5);
+  opacity: 0;
+  transition: opacity 1.4s ease;
+  pointer-events: none;
+}
+#whisper.show { opacity: 1; }
+
+/* An ending's title card: shown the way the opening title is (same face, spacing, glow, slow fade) */
+#scene-title {
+  position: absolute; left: 0; right: 0; top: 17%;
+  margin: 0;
+  padding: 0 24px;
+  text-align: center;
+  font-family: var(--serif-display);
+  font-weight: 400;
+  font-size: clamp(1.45rem, 7.2vw, 2.3rem);
+  letter-spacing: .16em;
+  line-height: 1.4;
+  color: #f4e6cf;
+  text-shadow: 0 0 30px rgba(255, 150, 60, .35);
+  opacity: 0;
+  pointer-events: none;
+}
+#scene-title.show { animation: slowfade 3.6s .4s ease forwards; }
+
+/* The walk back: landmark cards, two to a row, tapped in order */
+#choices.walk { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+#choices.walk .card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+#choices .btn.card {
+  font-size: .95rem;
+  letter-spacing: .04em;
+  line-height: 1.25;
+  padding: 12px 10px;
+  min-height: 56px;
+}
+#choices .btn.card.spent {
+  opacity: .28;
+  border-color: rgba(255, 170, 90, .15);
+  animation: none;
+  box-shadow: none;
+}
+/* A choice that asks for a typed word (the price name): the door's input, inside the story */
+.ask-form { display: flex; flex-direction: column; align-items: stretch; gap: 16px; }
+.ask-form .name-prompt { margin: 0; font-size: 1.25rem; }
+
+/* ---------- Touch decorations (TouchDecor in script.js) ---------- */
+/* Trees answer taps: a short shake from the root, on the independent `rotate`
+   property so it stacks with the layer's slow sway and the tree's own centring. */
+.tree { pointer-events: auto; cursor: pointer; transform-origin: 50% 100%; }
+.tree.rustle { animation: treeshake .75s ease-out; }
+@keyframes treeshake {
+  0%   { rotate: 0deg; }
+  15%  { rotate: -2.6deg; }
+  32%  { rotate: 2.1deg; }
+  50%  { rotate: -1.4deg; }
+  68%  { rotate: .8deg; }
+  84%  { rotate: -.3deg; }
+  100% { rotate: 0deg; }
+}
+
+/* Moons and glowing orbs can be dragged. touch-action:none stops iOS/Android
+   from turning the drag into a scroll or zoom. The moon gets an invisible
+   thumb-sized hit area around it. */
+.moon, .hot { touch-action: none; }
+.moon { pointer-events: auto; cursor: grab; }
+.moon::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; }
+.moon.dragging, .hot.dragging { cursor: grabbing; }
+.hot.dragging .orb { scale: 1.25; transition: scale .2s ease; }
+
+/* ---------- 9. Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .sway, .mist-blob, .glow, .star, .orb, .ff-dot, .bird, .bird-wings, .tree.rustle { animation: none !important; }
+}
