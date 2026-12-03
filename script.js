@@ -27,8 +27,8 @@ const CONFIG = {
   camAmp: 0.1,          // max parallax travel as a fraction of stage width
   storageKey: 'anansesem.traveler',
   masterVolume: 1,      // overall level (0 to 1)
-  ambientVolume: 0.6,   // the whole ambient forest bed (drone, wind, crickets), below the one-shot sounds
-  voiceVolume: 0.024,   // the forest's whisper, inside the bed: about a quarter of the wind's loudness
+  ambientVolume: 0.6,   // the whole ambient forest bed (wind, crickets), below the one-shot sounds
+  voiceVolume: 0.046,   // the forest's whisper, inside the bed: about half the wind's loudness
   debugSound: false,    // set true to log every sound trigger to the F12 console as [sound]
   defaultCameraSeconds: 50
 };
@@ -52,15 +52,16 @@ const SOUNDS = {
   ui:      { tone:  { f: 330, to: 440, type: 'sine', d: 0.28, v: 0.22 } },
   rustle:  { noise: { d: 0.7, v: 0.8, f: 2600, q: 0.7, flutter: 5 } },   // tapped tree
 
-  // The forest's voice: wordless whispers, under the wind (level x CONFIG.voiceVolume)
-  'whisper-call':  { whisper: { bursts: [180, 140, 230, 160], gap: [45, 90], centres: [1500, 1150, 1850, 1300],
+  // The forest's voice: a name being called, in breath. 2 to 4 soft pulses that swell and fade,
+  // short gaps between, the whole call about 1.5 to 2 s. Level x CONFIG.voiceVolume, inside the bed.
+  'whisper-call':  { whisper: { pulses: [460, 400, 560], gap: [90, 140], centres: [1500, 1200, 1700],
                                 pan: 0.3, delay: 0.7 } },                       // close, at the right ear
-  'whisper-again': { whisper: { bursts: [210, 170], gap: [60, 80], centres: [1400, 1100],
-                                pan: -0.4, delay: 0.6 } },         // shorter, from the left
-  'whisper-ask':   { whisper: { bursts: [130, 170, 250], gap: [55, 85], centres: [950, 1250, 1650],
+  'whisper-again': { whisper: { pulses: [640, 780], gap: [120, 150], centres: [1400, 1150],
+                                pan: -0.4, delay: 0.6 } },                      // two pulses, from the left
+  'whisper-ask':   { whisper: { pulses: [380, 460, 720], gap: [100, 140], centres: [950, 1200, 1550],
                                 rise: true, pan: 0.05, delay: 0.6 } },          // rising, the last one longest
-  'whisper-dry':   { whisper: { bursts: [160, 220, 140, 240], gap: [50, 100], centres: [650, 820, 600, 760],
-                                lo: 300, hi: 1500, q: 1.4, dry: true, far: true, level: 0.95, delay: 0.5 } },
+  'whisper-dry':   { whisper: { pulses: [340, 420, 320, 480], gap: [80, 120], centres: [650, 820, 600, 760],
+                                lo: 300, hi: 1500, q: 1.4, dry: true, far: true, level: 1.15, delay: 0.5 } },
   'laugh':         { cracks:  { at: [0, 0.16, 0.3], f: [3000, 3500, 4100], d: 0.07, level: 0.28, delay: 0.4 } },
   'fold':          { thump:   { from: 300, to: 60, d: 0.9, level: 0.7 } },     // walkback wrong tap
   // Soft bell played on the first press of Enter: proof the whole audio chain works
@@ -1462,7 +1463,7 @@ const Sound = (() => {
 
   let noiseBuf = null;                  // 2 s of white noise, shared by every voice sound
   let voiceBus = null;                  // whispers join the ambient bed here, under the wind
-  const FADE = 0.02;                    // every whisper burst is edged with 20 ms ramps: no clicks
+  const FADE = 0.02;                    // 20 ms ramps on the fold thump: no clicks
   const rnd = (a, b) => a + Math.random() * (b - a);
 
   function noiseBuffer() {
@@ -1495,19 +1496,21 @@ const Sound = (() => {
   }
 
   /**
-   * A wordless whisper: noise through a speech band, in bursts like syllables.
+   * A wordless whisper, shaped like a name being called: noise through a speech band,
+   * in soft pulses that each swell up and fade away. No words, no tones, only breath.
    * {
-   *   bursts:  [ms, ...]     3 to 5 bursts of 120 to 250 ms
-   *   gap:     [min, max]    ms of breath between bursts
-   *   centres: [Hz, ...]     each burst's band centre (its "vowel")
+   *   pulses:  [ms, ...]     2 to 4 pulses; with the gaps, the whole call is about 1.5 to 2 s
+   *   gap:     [min, max]    ms of silence between pulses
+   *   centres: [Hz, ...]     each pulse's band centre (its "vowel")
    *   lo, hi                 the band edges (defaults 500 and 3000 Hz)
    *   q                      sharpness of the band centre
-   *   rise                   true: each burst's centre slides upward, like a question
+   *   rise                   true: each pulse's centre slides upward, like a question
+   *                          (otherwise it settles slightly downward, like a name called)
    *   pan                    -1 left ... 1 right
    *   level                  relative to CONFIG.voiceVolume
-   *   dry                    true: a papery, grainy texture inside each burst
+   *   dry                    true: a papery, grainy texture inside each pulse
    *   far                    true: darker, with a faint echo, as if across the clearing
-   *   delay                  seconds before the first burst
+   *   delay                  seconds before the first pulse
    * }
    */
   function whisper(o) {
@@ -1533,8 +1536,9 @@ const Sound = (() => {
     }
 
     const level = CONFIG.voiceVolume * (o.level ?? 1);
-    let t = ctx.currentTime + 0.03 + (o.delay || 0);
-    o.bursts.forEach((ms, i) => {
+    const start = ctx.currentTime + 0.03 + (o.delay || 0);
+    let t = start;
+    o.pulses.forEach((ms, i) => {
       const d = ms / 1000;
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer();
@@ -1547,26 +1551,38 @@ const Sound = (() => {
       const c = (o.centres && o.centres[i % o.centres.length]) || 1400;
       bp.frequency.setValueAtTime(c, t);
       if (o.rise) bp.frequency.linearRampToValueAtTime(c * 1.35, t + d);
-      else bp.frequency.linearRampToValueAtTime(c * rnd(0.9, 1.08), t + d);   // a vowel never sits still
+      else bp.frequency.linearRampToValueAtTime(c * rnd(0.85, 0.95), t + d);  // settles, like a name called
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
       lp.frequency.value = o.hi || 3000;
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(level, t + FADE);
-      if (o.dry) {                                   // papery: many tiny uneven grains
-        for (let k = t + FADE + 0.025; k < t + d - FADE; k += 0.025) g.gain.linearRampToValueAtTime(level * rnd(0.3, 1), k);
-      } else {                                       // breath: a small dip, like two soft sounds in one syllable
-        g.gain.linearRampToValueAtTime(level * rnd(0.6, 0.8), t + d * 0.5);
-      }
-      g.gain.linearRampToValueAtTime(level * rnd(0.8, 1), t + d - FADE);
-      g.gain.linearRampToValueAtTime(0, t + d);
+      g.gain.setValueCurveAtTime(swell(d, level, o.dry), t, d);               // starts and ends at 0: no clicks
       src.connect(hp).connect(bp).connect(lp).connect(g).connect(out);
       src.start(t, rnd(0, 1.6), d + 0.05);
       src.stop(t + d + 0.05);
-      t += d + rnd(o.gap[0], o.gap[1]) / 1000;
+      t += d + (i < o.pulses.length - 1 ? rnd(o.gap[0], o.gap[1]) / 1000 : 0);
     });
-    slog(`whisper: ${o.bursts.length} bursts, ${Math.round((t - ctx.currentTime) * 1000)} ms, pan ${o.pan || 0}`);
+    slog(`whisper: ${o.pulses.length} pulses, ${Math.round((t - start) * 1000)} ms, pan ${o.pan || 0}`);
+  }
+
+  /**
+   * One pulse's envelope: silence, a soft swell to the peak at 40% of the pulse,
+   * then a longer fade back to silence (a sin² hump, so both ends are smooth).
+   * dry: the hump is broken into tiny uneven grains, like paper.
+   */
+  function swell(d, level, dry) {
+    const n = Math.max(32, Math.round(d / 0.012));
+    const curve = new Float32Array(n);
+    const bend = Math.log(0.5) / Math.log(0.4);       // moves the peak from 50% to 40% of the pulse
+    for (let k = 0; k < n; k++) {
+      const x = Math.pow(k / (n - 1), bend);
+      let v = Math.pow(Math.sin(Math.PI * x), 2) * level;
+      if (dry && k > 0 && k < n - 1) v *= rnd(0.35, 1);
+      curve[k] = v;
+    }
+    curve[0] = 0;
+    curve[n - 1] = 0;
+    return curve;
   }
 
   /**
@@ -1659,19 +1675,22 @@ const Sound = (() => {
   /**
    * Ambient forest bed: runs forever once audio is awake. Signal path:
    *
-   *   drone (2 detuned triangles -> lowpass) ─┐
-   *   wind  (looping noise -> bandpass, slow LFOs on level and colour) ─┼─> ambientBus ─> master ─> compressor ─> speakers
-   *   crickets (short high blips, scheduled at random) ─┘
-   *   one-shot sounds (chime, orbs, rustle, ...) ──────────────────────────> master
+   *   wind  (looping noise -> high-passes -> bandpass -> lowpass, slow LFOs on level and colour) ─┐
+   *                                                                                             ├─> ambientBus ─> master ─> compressor ─> speakers
+   *   crickets (short high blips, scheduled at random) ─────────────────────────────────────────┘
+   *   one-shot sounds (chime, orbs, rustle, ...) ────────────────────────────────────────────────> master
    *
-   * No gaps: every continuous part is a running oscillator or a looping buffer,
-   * nothing is re-triggered. No clicks: every level change is a ramp, never a jump.
+   * No gaps: the wind is a looping buffer, never re-triggered.
+   * No clicks: every level change is a ramp, never a jump.
    */
   const AMB = {
     fadeIn: 5,                                   // seconds for the whole bed to fade in
-    // Unequal levels so the two never cancel to silence; 0.35 Hz apart = one slow swell every ~3 s
-    drone:  { voices: [[98, 1], [98.35, 0.6]], level: 0.09, cutoff: 420 },
-    wind:   { level: 0.05, swing: 0.035, rate: 0.06, band: 480, bandSwing: 260, bandRate: 0.037, q: 0.6 },
+    // Wind: breath through leaves, not a rumble. Everything below ~300 Hz is cut (two stacked
+    // high-passes), the band sits in the leafy range and drifts 700..1700 Hz, the top is softened,
+    // and a faster, shallow flutter rides on the slow breath like leaves stirring.
+    // Level, swing and flutter are scaled so the wind's loudness matches the old wind (measured RMS).
+    wind:   { level: 0.0267, swing: 0.0187, rate: 0.06, band: 1200, bandSwing: 500, bandRate: 0.037, q: 0.5,
+              cut: 300, soft: 4200, flutter: 0.0048, flutterRate: 0.29 },
     chirp:  { level: 0.05, minGap: 3, maxGap: 10 }
   };
 
@@ -1683,24 +1702,6 @@ const Sound = (() => {
     bus.gain.exponentialRampToValueAtTime(CONFIG.ambientVolume, now + AMB.fadeIn);
     bus.connect(master);
 
-    // Drone: two slightly detuned triangle oscillators beat slowly against each other.
-    // Triangle (not sine) so phone speakers hear its upper harmonics; the lowpass keeps it warm.
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = AMB.drone.cutoff;
-    const dg = ctx.createGain();
-    dg.gain.value = AMB.drone.level;
-    AMB.drone.voices.forEach(([f, lvl]) => {
-      const o = ctx.createOscillator();
-      const og = ctx.createGain();
-      o.type = 'triangle';
-      o.frequency.value = f;
-      og.gain.value = lvl;
-      o.connect(og).connect(lp);
-      o.start(now);
-    });
-    lp.connect(dg).connect(bus);
-
     // Wind: 4 s of white noise on loop. White noise has no pattern, so the loop seam
     // is inaudible; the filter after it smooths everything into one continuous sound.
     const len = ctx.sampleRate * 4;
@@ -1710,10 +1711,22 @@ const Sound = (() => {
     const src = ctx.createBufferSource();
     src.buffer = buf;
     src.loop = true;
-    const bp = ctx.createBiquadFilter();
+    const cut1 = ctx.createBiquadFilter();        // no rumble: two stacked high-passes (24 dB/octave) at ~300 Hz
+    cut1.type = 'highpass';
+    cut1.frequency.value = AMB.wind.cut;
+    cut1.Q.value = 0.707;
+    const cut2 = ctx.createBiquadFilter();
+    cut2.type = 'highpass';
+    cut2.frequency.value = AMB.wind.cut;
+    cut2.Q.value = 0.707;
+    const bp = ctx.createBiquadFilter();          // the leafy band
     bp.type = 'bandpass';
     bp.frequency.value = AMB.wind.band;
     bp.Q.value = AMB.wind.q;
+    const soft = ctx.createBiquadFilter();        // soften the top so it breathes instead of hissing
+    soft.type = 'lowpass';
+    soft.frequency.value = AMB.wind.soft;
+    soft.Q.value = 0.5;
     const wg = ctx.createGain();
     wg.gain.value = AMB.wind.level;               // centre level ...
     const lfo = ctx.createOscillator();           // ... slowly rising and falling around it (about 17 s per breath)
@@ -1721,17 +1734,22 @@ const Sound = (() => {
     const lfoDepth = ctx.createGain();
     lfoDepth.gain.value = AMB.wind.swing;
     lfo.connect(lfoDepth).connect(wg.gain);
+    const lfo3 = ctx.createOscillator();          // leaves stirring: a faster, shallow flutter on the breath
+    lfo3.frequency.value = AMB.wind.flutterRate;
+    const lfo3Depth = ctx.createGain();
+    lfo3Depth.gain.value = AMB.wind.flutter;
+    lfo3.connect(lfo3Depth).connect(wg.gain);
     const lfo2 = ctx.createOscillator();          // the wind's colour drifts too, on a different cycle
     lfo2.frequency.value = AMB.wind.bandRate;
     const lfo2Depth = ctx.createGain();
     lfo2Depth.gain.value = AMB.wind.bandSwing;
     lfo2.connect(lfo2Depth).connect(bp.frequency);
-    src.connect(bp).connect(wg).connect(bus);
+    src.connect(cut1).connect(cut2).connect(bp).connect(soft).connect(wg).connect(bus);
     windGain = wg;
-    src.start(now); lfo.start(now); lfo2.start(now);
+    src.start(now); lfo.start(now); lfo2.start(now); lfo3.start(now);
 
     ambient = bus;
-    slog(`ambient bed started: bus ${CONFIG.ambientVolume}, drone ${AMB.drone.level}, wind ${AMB.wind.level}±${AMB.wind.swing}, crickets ${AMB.chirp.level}`);
+    slog(`ambient bed started: bus ${CONFIG.ambientVolume}, wind ${AMB.wind.level}±${AMB.wind.swing}, crickets ${AMB.chirp.level}`);
     scheduleChirp();
   }
 
@@ -1764,8 +1782,8 @@ const Sound = (() => {
     }
   }
 
-  /** Kept for the Enter button: makes sure audio is awake; the bed starts itself. */
-  function startDrone(source) {
+  /** For the Enter button: makes sure audio is awake and the ambient bed is running. */
+  function startBed(source) {
     slog(`ambient requested by ${source} (context: ${ctxState()})`);
     unlock(source);
     startAmbient();
@@ -1796,7 +1814,7 @@ const Sound = (() => {
   GESTURES.forEach((g) => document.addEventListener(g, onGesture, true));
   slog('sound ready, waiting for the first tap. muted =', muted);
 
-  return { unlock, play, startDrone, setMuted, get muted() { return muted; }, get state() { return ctxState(); },
+  return { unlock, play, startBed, setMuted, get muted() { return muted; }, get state() { return ctxState(); },
     /** Read-only taps for level checks in the console: wind, voice bus, master, final output. */
     get nodes() { return { ctx, wind: windGain, voice: voiceBus, ambient, master, out: comp }; } };
 })();
@@ -2608,15 +2626,13 @@ const App = (() => {
     });
     Stage.bindTouch(stage);
 
-    // Title -> name (the drone begins here, once audio is awake)
+    // Title -> name (the ambient bed begins here, once audio is awake)
     let chimed = false;
     $('#btn-enter').addEventListener('click', () => {
-      console.log('[sound] Enter pressed. AudioContext state before:', Sound.state);
       Sound.unlock('Enter button');
-      console.log('[sound] AudioContext state after unlock:', Sound.state);
       if (!chimed) { chimed = true; Sound.play('chime'); }   // first press only
       else Sound.play('ui');
-      Sound.startDrone('Enter button');
+      Sound.startBed('Enter button');
       const input = $('#name-input');
       input.value = state.name;
       $('#age-input').value = state.age || '';
