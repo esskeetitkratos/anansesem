@@ -72,6 +72,27 @@ const SOUNDS = {
 // The call at the hut door (mat-stay): the same close whisper as the voice's first call, from the left
 SOUNDS['whisper-door'] = { whisper: { ...SOUNDS['whisper-call'].whisper, pan: -0.3 } };
 
+// Sounds for the sound plan. Delays count from when the beat's backdrop arrives; a scene's first
+// beat arrives 0.9 s before its text (CONFIG.firstDelayMs), so "1 s after the text" is delay 1.9.
+// Levels below are set by ear-scale against the sounds a player already hears clearly
+// (measured peaks at the speakers: chime 0.43, tree rustle 0.35, button click 0.23), not against the bed.
+// voice, beat 1: one slow breath drawn in, close to the ear, into the silence. Close and startling.
+// (Whisper level is a multiple of CONFIG.voiceVolume, which keeps the voice scenes' own calls soft.)
+SOUNDS['breath'] = { whisper: { pulses: [1500], gap: [0, 0], centres: [850], rise: true, lo: 400, hi: 2400, q: 0.7,
+                                pan: 0.15, level: 22, delay: 1.9 } };
+// voice, beat 3: the name, from the far left and the far right at once, as loud as the breath together
+SOUNDS['whisper-name'] = { whispers: [{ ...SOUNDS['whisper-call'].whisper, pan: -1, level: 18, delay: 0.2 },
+                                      { ...SOUNDS['whisper-call'].whisper, pan: 1, level: 18, delay: 0.2 }] };
+// voice-gold, beat 1: the existing laughter, half a second after the text appears. Unmistakable.
+SOUNDS['laugh-gold'] = { cracks: { ...SOUNDS['laugh'].cracks, level: 0.75, delay: 1.4 } };
+// heels, beat 2: slow steps behind you, the follower's own scuff (bare foot on dry leaves). Readable at once.
+SOUNDS['follow'] = { follow: { every: 0.85, count: 6, level: 0.7, delay: 0.35 } };
+// heels, beat 3: "When you stop, it stops" (the steps end as the beat appears), "When you hurry, it hurries" (two quick scuffs)
+SOUNDS['follow-hurry'] = { stopFollow: true, scuffs: [{ level: 0.75, delay: 1.4 }, { level: 0.85, delay: 1.62 }] };
+// eyes, beat 1: dread, a slow tritone swell (E-flat 4 + A 4) timed to the eyes opening, 3.5 s after the scene begins.
+// Present under the skin: well above the bed, below the one-shots.
+SOUNDS['dread'] = { dread: { freqs: [311.13, 440], rise: 3.5, hold: 1.5, fall: 3.5, level: 0.06, delay: 3.5 } };
+
 /* ==========================================================================
    PART 3 — SCENES (DATA)
 
@@ -189,6 +210,8 @@ const HUNTER = { kind: 'figure', depth: 0.8, x: 40, bottom: 14, height: 15, colo
 /** The two small lights far ahead: a pair of tiny glows (for vista's `lights`). */
 /** A sound that plays when its beat arrives (a 'cue' layer, see BUILDERS.cue). */
 const CUE = (sound, more) => ({ kind: 'cue', sound, ...more });
+/** Fade the ambient bed when its beat arrives (a 'bed' layer, see BUILDERS.bed): level 0..1 over seconds, after delay. */
+const BED = (level, seconds, delay = 0) => ({ kind: 'bed', level, seconds, delay });
 
 const TWO_LIGHTS = ({ x = 50, y = 52, gap = 2.6, size = 2.4, alpha = 0.8, pulse = 5, halo = 0 }) => [
   ...(halo ? [{ x, y, size: halo, color: `rgba(255,190,110,${(alpha * 0.18).toFixed(2)})`, pulse: pulse * 1.6 }] : []),
@@ -494,7 +517,8 @@ const SCENES = [
           sky: ['#010305 0%', '#02080a 100%'],
           stars: 0, far: '#050b16', near: '#020408', ground: '#010305',
           mist: 0.22, tint: '90,150,130',
-          lights: [{ x: 62, y: 80, size: 60, color: 'rgba(70,190,130,.2)', pulse: 6 }] }) },
+          lights: [{ x: 62, y: 80, size: 60, color: 'rgba(70,190,130,.2)', pulse: 6 }],
+          fore: [CUE('dread')] }) },                                               // as the two lights open
       { text: 'They do not blink.',
         layers: vista({ ...GEO.eyes,
           sky: ['#010504 0%', '#03100c 100%'],
@@ -523,7 +547,8 @@ const SCENES = [
           sky: ['#1c2532 0%', '#222c3a 100%'],
           stars: 0, moon: { x: 70, y: 18, size: 9, color: '#b8c6d8' },
           far: '#2a3442', near: '#1f2833', ground: '#1a222d',
-          mist: 0.22, tint: '170,185,200' }) },
+          mist: 0.22, tint: '170,185,200',
+          fore: [BED(0, 2)] }) },                                                  // the forest goes still: wind and crickets fall away
       { text: 'No insects. No wind in the high leaves. Even the mist stops where it is.',
         layers: vista({ ...GEO.still,
           sky: ['#202a38 0%', '#2a3544 100%'],
@@ -556,7 +581,8 @@ const SCENES = [
           stars: 6, far: '#070c1e', near: '#010206', ground: '#010205',
           mist: 0.24, tint: '110,130,180',
           glows: [{ x: 50, y: 58, size: 50, color: 'rgba(255,140,50,.22)', pulse: 6 }],
-          lights: [{ x: 50, y: 60, size: 10, color: 'rgba(255,200,120,.5)', pulse: 4 }] }) },
+          lights: [{ x: 50, y: 60, size: 10, color: 'rgba(255,200,120,.5)', pulse: 4 }],
+          fore: [CUE('breath'), BED(1, 4, 3.4)] }) },                              // a breath into the silence; then the bed returns
       { text: 'And from every direction at once, softly, as if the trees had learned it from you:',
         layers: vista({ ...GEO.voice,
           sky: ['#060407 0%', '#120a0c 100%'],
@@ -570,7 +596,8 @@ const SCENES = [
           stars: 0, far: '#140c10', near: '#010206', ground: '#010205',
           mist: 0.3, tint: '255,170,100',
           glows: [{ x: 50, y: 56, size: 120, color: 'rgba(255,140,50,.5)', pulse: 4 }],
-          lights: [{ x: 50, y: 60, size: 20, color: 'rgba(255,215,140,.85)', pulse: 2.5 }] }) }
+          lights: [{ x: 50, y: 60, size: 20, color: 'rgba(255,215,140,.85)', pulse: 2.5 }],
+          fore: [CUE('whisper-name')] }) }                                         // the name, from the far left and right at once
     ]
   },
 
@@ -653,7 +680,8 @@ const SCENES = [
           mist: 0.22, tint: '190,170,110',
           lights: [...TWO_LIGHTS({ x: 28, y: 50, gap: 1.8, size: 1.9, alpha: 0.7, pulse: 0.9 }),
                    ...TWO_LIGHTS({ x: 50, y: 44, gap: 1.8, size: 1.9, alpha: 0.7, pulse: 1.1 }),
-                   ...TWO_LIGHTS({ x: 72, y: 52, gap: 1.8, size: 1.9, alpha: 0.7, pulse: 0.8 })] }) },
+                   ...TWO_LIGHTS({ x: 72, y: 52, gap: 1.8, size: 1.9, alpha: 0.7, pulse: 0.8 })],
+          fore: [CUE('laugh-gold')] }) },                                          // the laughter the text describes
       { text: '‘Gold is a village word,’ the voice says. ‘It means nothing where the trees can hear. But come. Come and bring your nothing.’',
         layers: vista({ ...GEO.thevoice,
           sky: ['#020201 0%', '#070603 100%'],
@@ -800,13 +828,15 @@ const SCENES = [
           sky: ['#010204 0%', '#020409 100%'],
           stars: 0, far: '#040712', near: '#010103', ground: '#010103',
           mist: 0.26, tint: '90,100,130',
-          lights: TWO_LIGHTS({ x: 92, y: 58, gap: 1.2, size: 1.5, alpha: 0.4, pulse: 7 }) }) },
+          lights: TWO_LIGHTS({ x: 92, y: 58, gap: 1.2, size: 1.5, alpha: 0.4, pulse: 7 }),
+          fore: [CUE('follow')] }) },                                              // something follows, keeping your pace
       { text: 'When you stop, it stops. When you hurry, it hurries. Patient as a shadow.',
         layers: vista({ ...GEO.heels,
           sky: ['#000103 0%', '#010307 100%'],
           stars: 0, far: '#03060f', near: '#000102', ground: '#000102',
           mist: 0.22, tint: '80,90,120',
-          lights: TWO_LIGHTS({ x: 86, y: 56, gap: 1.6, size: 1.9, alpha: 0.55, pulse: 7 }) }) }
+          lights: TWO_LIGHTS({ x: 86, y: 56, gap: 1.6, size: 1.9, alpha: 0.55, pulse: 7 }),
+          fore: [CUE('follow-hurry')] }) }                                         // it stops when you stop, then hurries
     ]
   },
 
@@ -852,14 +882,16 @@ const SCENES = [
           sky: ['#04070d 0%', '#0a0f18 100%'],
           stars: 0, far: '#0b111c', near: '#020306', ground: '#03050a',
           mist: 0.18, tint: '140,150,175',
-          fore: [{ kind: 'path', depth: 0.45, height: 40, bottom: 0, color: 'rgba(150,165,195,.3)', base: '#0e131c' }] }) },
+          fore: [{ kind: 'path', depth: 0.45, height: 40, bottom: 0, color: 'rgba(150,165,195,.3)', base: '#0e131c' },
+                 BED(0, 1.5)] }) },                                                // nothing follows: the bed falls silent for the whole beat
       { text: 'You reach the village edge as the sky goes grey. Your {child} is asleep on the mat, breathing small, but breathing.',
         layers: vista({ ...GEO.mat,
           sky: ['#2a3038 0%', '#454b52 60%', '#5e605e 100%'],
           stars: 0, far: '#262b31', near: '#14171b', ground: '#121418',
           mist: 0.3, tint: '200,205,210',
           fore: [{ kind: 'hut', depth: 0.5, x: 50, bottom: 26, width: 40, height: 22, color: '#0e1013', lit: false },
-                 { kind: 'hut', depth: 0.5, x: 16, bottom: 27, width: 22, height: 12, color: '#121418', lit: false }],
+                 { kind: 'hut', depth: 0.5, x: 16, bottom: 27, width: 22, height: 12, color: '#121418', lit: false },
+                 BED(1, 3)],                                                       // ...and returns at the village edge
           lights: [{ x: 50, y: 72, size: 18, depth: 0.5, color: 'rgba(255,150,70,.3)', pulse: 7 }] }) },
       { text: 'The fever breaks at noon. Or it does not. The tale does not say, because you turned back, and the forest keeps whatever is not said inside it.',
         layers: vista({ ...GEO.mat,
@@ -1362,6 +1394,21 @@ function namesSelf() {
 const Sound = (() => {
   let ctx = null, master = null, ambient = null;   // ambient = the bed's bus gain once running
   let comp = null, windGain = null;     // the output compressor; the wind's level node (for measuring)
+
+  /**
+   * The safety limiter's transfer curve: y = x up to `knee`, then knee + (1 - knee) * tanh(...),
+   * which meets the straight line smoothly and approaches 1.0 without ever reaching it.
+   * An odd number of points puts x = 0 exactly on a point, so silence stays exact silence.
+   */
+  function softLimitCurve(knee) {
+    const n = 4097, curve = new Float32Array(n), room = 1 - knee;
+    for (let i = 0; i < n; i++) {
+      const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x);
+      curve[i] = a <= knee ? x : Math.sign(x) * (knee + room * Math.tanh((a - knee) / room));
+    }
+    curve[(n - 1) / 2] = 0;
+    return curve;
+  }
   let muted = false;                    // sound is ON by default
   let queue = [];                       // sounds asked for while the context is still waking
 
@@ -1405,7 +1452,11 @@ const Sound = (() => {
       comp.ratio.value = 4;
       master = ctx.createGain();
       master.gain.value = muted ? 0 : CONFIG.masterVolume;
-      master.connect(comp).connect(ctx.destination);
+      // Safety limiter after the compressor: exactly unchanged below 0.8, then a soft curve that
+      // can never reach 1.0, so no stack of sounds can clip. Inputs past ±1 hold at the curve's ends.
+      const limit = ctx.createWaveShaper();
+      limit.curve = softLimitCurve(0.8);
+      master.connect(comp).connect(limit).connect(ctx.destination);
       ctx.addEventListener('statechange', () => { slog('AudioContext state is now', ctx.state); flush(); });
       // iOS Safari only wakes after something has actually been played in a gesture
       const b = ctx.createBuffer(1, 1, 22050);
@@ -1436,6 +1487,7 @@ const Sound = (() => {
     osc.connect(g).connect(master);
     osc.start(t0);
     osc.stop(t0 + o.d + 0.05);
+    return { osc, g };                               // so a scheduled tone can be stopped early (follower steps)
   }
 
   function play(name) {
@@ -1451,18 +1503,23 @@ const Sound = (() => {
     }
     slog(`play "${name}" (context: ${ctxState()})`);
     whenRunning(() => {                                                // oscillator / noise placeholder
+      if (def.stopFollow) stopFollow();
       (def.tones || (def.tone ? [def.tone] : [])).forEach(tone);
       if (def.noise) noise(def.noise);
       if (def.whisper) whisper(def.whisper);
+      if (def.whispers) def.whispers.forEach(whisper);
       if (def.cracks) cracks(def.cracks);
       if (def.thump) thump(def.thump);
+      if (def.follow) follow(def.follow);
+      if (def.scuffs) def.scuffs.forEach(scuff);
+      if (def.dread) dread(def.dread);
     }, name);
   }
 
   /* ---------- The forest's voice: wordless whispers, laughter, the fold ---------- */
 
   let noiseBuf = null;                  // 2 s of white noise, shared by every voice sound
-  let voiceBus = null;                  // whispers join the ambient bed here, under the wind
+  let voiceBus = null;                  // the whispers' own path to master, at the bed's level but not faded with it
   const FADE = 0.02;                    // 20 ms ramps on the fold thump: no clicks
   const rnd = (a, b) => a + Math.random() * (b - a);
 
@@ -1475,15 +1532,140 @@ const Sound = (() => {
     return noiseBuf;
   }
 
-  /** The voice's own bus, feeding the ambient bed (so it sits inside it) or master if the bed is not up. */
+  /**
+   * The voice's own bus, straight to master at the same level as the bed (CONFIG.ambientVolume),
+   * so whispers sit at the bed's scale but keep sounding when the bed is faded out (fadeBed).
+   */
   function voiceOut() {
     if (!voiceBus) {
       voiceBus = ctx.createGain();
-      voiceBus.gain.value = 1;
-      if (ambient) voiceBus.connect(ambient);
-      else { voiceBus.gain.value = CONFIG.ambientVolume; voiceBus.connect(master); }
+      voiceBus.gain.value = CONFIG.ambientVolume;
+      voiceBus.connect(master);
     }
     return voiceBus;
+  }
+
+  /* ---------- Bed fade, follower steps, dread ---------- */
+
+  /**
+   * Fade the ambient bed (wind and crickets) to a share of its normal level, and back.
+   * level: 0 = silent ... 1 = normal. seconds: how long the fade takes.
+   * delay: seconds to hold the current level before the fade begins.
+   * Only the bed's bus moves: one-shot sounds and the voice have their own path to master.
+   * The ♪ mute sits on master, after everything, so it still silences all of it.
+   */
+  function fadeBed(level, seconds = 2, delay = 0) {
+    if (!ambient) return;                            // bed not started yet: nothing to move
+    const share = Math.max(0, Math.min(1, level));
+    const now = ctx.currentTime;
+    const at = now + Math.max(0, delay);
+    const g = ambient.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.setValueAtTime(g.value, at);
+    g.linearRampToValueAtTime(CONFIG.ambientVolume * share, at + Math.max(0.02, seconds));
+    slog(`bed fade to ${Math.round(share * 100)}% over ${seconds} s${delay ? `, starting in ${delay} s` : ''}`);
+  }
+
+  let followers = [];                   // scheduled follower steps, so a later beat can stop them
+
+  /**
+   * Steps behind the walker: the follower's scuff, repeated softly at a slow pace,
+   * each one a few milliseconds early or late, like real feet.
+   * { every: s between steps, count, level, delay }. stopFollow() ends them mid-stride.
+   */
+  function follow(o) {
+    stopFollow();
+    for (let k = 0; k < o.count; k++) {
+      followers.push(scuff({ level: o.level, delay: Math.max(0, (o.delay || 0) + k * o.every + rnd(-0.04, 0.04)) }));
+    }
+    slog(`follower: ${o.count} steps, every ${o.every} s`);
+  }
+
+  /**
+   * The follower's footfall: a soft dry scuff, like a bare foot on dry leaves.
+   * Filtered noise between roughly 300 and 900 Hz: two stacked high-passes at 320 Hz keep it
+   * clear of anything below 250 Hz, a low-pass at 1 kHz keeps it dry. It lands in two quick
+   * grains (the heel, then the rest of the foot), and is never twice the same: its centre,
+   * length, loudness and second grain all vary a little.
+   * { level, delay }. Returns { osc, g } so stopFollow() can cut it short.
+   */
+  function scuff(o) {
+    const t = ctx.currentTime + 0.02 + (o.delay || 0);
+    const d = rnd(0.11, 0.17);                       // the whole scuff, 110 to 170 ms
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer();
+    const hp1 = ctx.createBiquadFilter();
+    hp1.type = 'highpass';
+    hp1.frequency.value = 320;
+    hp1.Q.value = 0.707;
+    const hp2 = ctx.createBiquadFilter();
+    hp2.type = 'highpass';
+    hp2.frequency.value = 320;
+    hp2.Q.value = 0.707;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    const c = rnd(480, 680);                         // where on the leaves it lands
+    bp.frequency.setValueAtTime(c, t);
+    bp.frequency.linearRampToValueAtTime(c * 0.85, t + d);   // a little drag as the foot settles
+    bp.Q.value = rnd(0.8, 1.1);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1000;
+    lp.Q.value = 0.6;
+    const g = ctx.createGain();
+    const v = o.level * rnd(0.75, 1);
+    const heel = 0.035, toe = heel + rnd(0.01, 0.03);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.006);                       // the heel
+    g.gain.linearRampToValueAtTime(v * rnd(0.25, 0.4), t + heel);
+    g.gain.linearRampToValueAtTime(v * rnd(0.55, 0.8), t + toe);       // the rest of the foot
+    g.gain.linearRampToValueAtTime(0, t + d);
+    src.connect(hp1).connect(hp2).connect(bp).connect(lp).connect(g).connect(master);
+    src.start(t, rnd(0, 1.6), d + 0.05);
+    src.stop(t + d + 0.05);
+    return { osc: src, g };
+  }
+  function stopFollow() {
+    if (!followers.length) return;
+    const now = ctx.currentTime;
+    followers.forEach(({ osc, g }) => {              // a 20 ms fade, then stop: no click, and unplayed steps never start
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(Math.max(g.gain.value, 0.0001), now);
+      g.gain.linearRampToValueAtTime(0, now + 0.02);
+      try { osc.stop(now + 0.03); } catch (e) { /* already stopped */ }
+    });
+    slog(`follower: stopped (${followers.length} steps cancelled or ended)`);
+    followers = [];
+  }
+
+  /**
+   * Dread: a slow swell of pure tones a tritone apart, rising, holding, and sinking away.
+   * { freqs: [Hz, ...], rise, hold, fall: seconds, level, delay }
+   * A high-pass at 200 Hz keeps any energy below 200 Hz out of it.
+   */
+  function dread(o) {
+    const t0 = ctx.currentTime + 0.03 + (o.delay || 0);
+    const end = t0 + o.rise + o.hold + o.fall;
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 200;
+    hp.Q.value = 0.707;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0, t0);
+    g.gain.linearRampToValueAtTime(o.level, t0 + o.rise);
+    g.gain.setValueAtTime(o.level, t0 + o.rise + o.hold);
+    g.gain.linearRampToValueAtTime(0, end);
+    hp.connect(g).connect(master);
+    o.freqs.forEach((f) => {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = f;
+      osc.connect(hp);
+      osc.start(t0);
+      osc.stop(end + 0.05);
+    });
+    slog(`dread: ${o.freqs.join(' + ')} Hz, ${(end - t0).toFixed(1)} s, starts in ${(t0 - ctx.currentTime).toFixed(1)} s`);
   }
 
   /** Optional stereo position. StereoPanner is missing in some old browsers: then it simply stays centred. */
@@ -1814,7 +1996,7 @@ const Sound = (() => {
   GESTURES.forEach((g) => document.addEventListener(g, onGesture, true));
   slog('sound ready, waiting for the first tap. muted =', muted);
 
-  return { unlock, play, startBed, setMuted, get muted() { return muted; }, get state() { return ctxState(); },
+  return { unlock, play, startBed, fadeBed, setMuted, get muted() { return muted; }, get state() { return ctxState(); },
     /** Read-only taps for level checks in the console: wind, voice bus, master, final output. */
     get nodes() { return { ctx, wind: windGain, voice: voiceBus, ambient, master, out: comp }; } };
 })();
@@ -1957,6 +2139,15 @@ const BUILDERS = {
   cue(c, s) {
     if (s.unlessManner && state.manner === s.unlessManner) return;
     Sound.play(s.sound);
+  },
+
+  /**
+   * A bed fade: when this beat's backdrop arrives, the ambient bed (wind, crickets)
+   * holds for `delay` seconds, then ramps to `level` (0 silent .. 1 normal) over `seconds`. Draws nothing.
+   * { kind:'bed', level, seconds, delay }
+   */
+  bed(c, s) {
+    Sound.fadeBed(s.level, s.seconds, s.delay);
   },
 
   /** Escape hatch: { kind:'shape', css:'...', html:'...' } */
